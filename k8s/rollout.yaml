@@ -1,0 +1,51 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: devsecops-demo
+  namespace: demo
+spec:
+  replicas: 4
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: devsecops-demo
+  strategy:
+    canary:
+      stableService: devsecops-demo-stable
+      canaryService: devsecops-demo-canary
+      steps:
+        - setWeight: 25
+        - analysis:
+            templates:
+              - templateName: health-check
+        - setWeight: 50
+        - pause: {duration: 20s}
+        - setWeight: 100
+  template:
+    metadata:
+      labels:
+        app: devsecops-demo
+    spec:
+      imagePullSecrets:
+        - name: ecr-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: app
+          image: __AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/devsecops-demo:initial
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

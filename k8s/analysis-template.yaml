@@ -1,0 +1,16 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: health-check
+  namespace: demo
+spec:
+  metrics:
+    - name: healthz
+      interval: 10s
+      count: 3
+      failureLimit: 1
+      successCondition: result == 'ok'
+      provider:
+        web:
+          url: http://devsecops-demo-canary.demo.svc.cluster.local/healthz
+          jsonPath: "{$.status}"
